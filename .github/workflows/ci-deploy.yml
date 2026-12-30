@@ -105,10 +105,15 @@ jobs:
           ignore-unfixed: true
           exit-code: '0'
           format: table
-      - name: Checkov Dockerfile & GitHub Actions scan
+      - name: Checkov Dockerfile scan
         uses: bridgecrewio/checkov-action@v12.1347.0
         with:
-          framework: dockerfile,github_actions
+          framework: dockerfile
+          soft_fail: true
+      - name: Checkov GitHub Actions scan
+        uses: bridgecrewio/checkov-action@v12.1347.0
+        with:
+          framework: github_actions
           soft_fail: true
 
   deploy:
