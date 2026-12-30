@@ -129,13 +129,14 @@ jobs:
           path: dist
 
       - name: Apply Neon Prisma migrations (if DATABASE_URL secret configured)
-        if: env.DATABASE_URL != ''
+        if: env.DATABASE_URL != '' || env.DATABASE_URL_UNPOOLED != ''
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         working-directory: api
         run: |
           npm ci --omit=dev
-          npx prisma migrate deploy
+          DATABASE_URL="${DATABASE_URL_UNPOOLED:-$DATABASE_URL}" npx prisma migrate deploy
 
       - name: Trigger Render Free Web Service deploy hook
         if: env.RENDER_DEPLOY_HOOK != ''
