@@ -20,7 +20,7 @@ jobs:
     name: Frontend Typecheck, Test & Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -74,7 +74,7 @@ jobs:
       DATABASE_URL: postgresql://stackpilot:ci_test_password@localhost:5432/stackpilot_ci?schema=public
       REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -95,7 +95,7 @@ jobs:
     name: Security Scans (Trivy + Checkov)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy vulnerability & misconfiguration scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -122,7 +122,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: frontend-dist
