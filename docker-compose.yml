@@ -1,0 +1,32 @@
+services:
+  api:
+    build: .
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      COOKIE_SECURE: "true"
+      DB_PATH: /data/stackpilot.sqlite
+      ALLOWED_ORIGIN: http://localhost:8080
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:-}
+    volumes:
+      - shared_data:/data
+    deploy:
+      # Horizontally scale stateless API servers behind Nginx
+      replicas: 3
+      restart_policy:
+        condition: on-failure
+    expose:
+      - "3001"
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./dist:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+
+volumes:
+  shared_data:

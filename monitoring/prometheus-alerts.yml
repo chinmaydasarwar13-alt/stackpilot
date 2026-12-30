@@ -1,0 +1,30 @@
+groups:
+  - name: stackpilot-api
+    interval: 60s
+    rules:
+      - alert: StackPilotApiDown
+        expr: up{job="stackpilot-api"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "StackPilot API is unreachable"
+          description: "The StackPilot Express API failed health scrapes for more than 3 minutes."
+
+      - alert: StackPilotHighErrorRate
+        expr: rate(stackpilot_http_errors_5xx_total[5m]) / clamp_min(rate(stackpilot_http_requests_total[5m]), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "StackPilot 5xx error rate > 5%"
+          description: "Check Sentry error logs and Neon/Upstash health on /api/health."
+
+      - alert: StackPilotHighP95Latency
+        expr: stackpilot_http_request_duration_ms{quantile="0.95"} > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "StackPilot p95 latency > 1s"
+          description: "Note: transient spikes may occur during Render free-tier cold starts."

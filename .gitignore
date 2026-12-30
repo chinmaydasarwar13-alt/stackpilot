@@ -1,0 +1,29 @@
+# Dependencies & builds
+node_modules
+api/node_modules
+dist
+api/dist
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+api/.env
+api/.env.*
+!api/.env.example
+*.pem
+*.key
+
+# Local databases & backups
+server/data/*.sqlite*
+backups/
+*.dump
+*.sql.gz
+
+# Logs & test artifacts
+*.log
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db

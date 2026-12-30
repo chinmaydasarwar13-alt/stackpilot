@@ -1,0 +1,59 @@
+{
+  "title": "StackPilot API Overview (Free Tier)",
+  "uid": "stackpilot-api-overview",
+  "schemaVersion": 39,
+  "tags": ["stackpilot", "api", "free-tier"],
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "API Uptime (s)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "stackpilot_uptime_seconds", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Requests",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "stackpilot_http_requests_total", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "5xx Server Errors",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "stackpilot_http_errors_5xx_total", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "p95 Latency (ms)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [{ "expr": "stackpilot_http_request_duration_ms{quantile=\"0.95\"}", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Request Latency Quantiles (p50 / p95 / p99)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [
+        { "expr": "stackpilot_http_request_duration_ms{quantile=\"0.5\"}", "legendFormat": "p50", "refId": "A" },
+        { "expr": "stackpilot_http_request_duration_ms{quantile=\"0.95\"}", "legendFormat": "p95", "refId": "B" },
+        { "expr": "stackpilot_http_request_duration_ms{quantile=\"0.99\"}", "legendFormat": "p99", "refId": "C" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Responses by Status Class",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        { "expr": "rate(stackpilot_http_responses_by_class_total[5m])", "legendFormat": "{{class}}", "refId": "A" }
+      ]
+    }
+  ]
+}

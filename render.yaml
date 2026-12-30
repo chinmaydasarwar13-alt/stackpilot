@@ -1,0 +1,33 @@
+# Render Blueprint — strictly FREE tier web service ($0/month, no credit card required)
+services:
+  - type: web
+    name: stackpilot-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: "none"
+      - key: SESSION_TTL_SEC
+        value: "604800"
+      # Set these securely in the Render Dashboard (never commit real values)
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false

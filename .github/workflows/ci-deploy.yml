@@ -1,0 +1,164 @@
+name: StackPilot CI/CD (Free Tier)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  frontend:
+    name: Frontend Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:run
+      - run: npm run build
+      - name: Audit frontend production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+          retention-days: 3
+
+  backend:
+    name: Backend Typecheck, Integration Tests & Build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: stackpilot
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: stackpilot_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U stackpilot -d stackpilot_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: api
+    env:
+      NODE_ENV: test
+      PORT: "4000"
+      ALLOWED_ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://stackpilot:ci_test_password@localhost:5432/stackpilot_ci?schema=public
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma validate
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Audit backend production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  security:
+    name: Security Scans (Trivy + Checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy vulnerability & misconfiguration scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+          format: table
+      - name: Checkov Dockerfile & GitHub Actions scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          framework: dockerfile,github_actions
+          soft_fail: true
+
+  deploy:
+    name: Deploy to Free Cloud Tiers & Verify Health
+    needs: [frontend, backend, security]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+
+      - name: Apply Neon Prisma migrations (if DATABASE_URL secret configured)
+        if: env.DATABASE_URL != ''
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        working-directory: api
+        run: |
+          npm ci --omit=dev
+          npx prisma migrate deploy
+
+      - name: Trigger Render Free Web Service deploy hook
+        if: env.RENDER_DEPLOY_HOOK != ''
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK"
+
+      - name: Deploy frontend to Cloudflare Pages (Free)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'stackpilot' }}
+        run: npx --yes wrangler pages deploy dist --project-name="$CF_PROJECT" --branch=main
+
+      - name: Post-deployment health check (Render cold-start aware)
+        if: env.PROD_API_HEALTH_URL != ''
+        env:
+          PROD_API_HEALTH_URL: ${{ vars.PROD_API_HEALTH_URL }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 "$PROD_API_HEALTH_URL"; then
+              echo ""
+              echo "Production health check passed on attempt $i"
+              exit 0
+            fi
+            echo "Attempt $i failed (waiting for Render wake-up)..."
+            sleep 10
+          done
+          echo "Production health check failed after 12 attempts!"
+          exit 1
