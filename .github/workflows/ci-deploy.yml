@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy vulnerability & misconfiguration scan
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -106,7 +106,7 @@ jobs:
           exit-code: '0'
           format: table
       - name: Checkov Dockerfile & GitHub Actions scan
-        uses: bridgecrewio/checkov-action@v12
+        uses: bridgecrewio/checkov-action@v12.1347.0
         with:
           framework: dockerfile,github_actions
           soft_fail: true
